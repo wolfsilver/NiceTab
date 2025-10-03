@@ -1,18 +1,20 @@
 {
   "name": "nice-tab",
-  "description": "开源的标签页管理器，OneTab、Toby、N-Tab、KepTab 等扩展的升级替代品，功能丰富易用 | A nice, convenient, powerful tab manager (open source)",
+  "description": "开源的标签页管理器，OneTab、Toby、SessionBuddy 等扩展的升级替代品，功能丰富易用 | A nice, convenient, powerful tab manager (open source)",
   "private": true,
-  "version": "2.7.2",
+  "version": "2.7.8",
   "type": "module",
   "scripts": {
-    "dev": "wxt",
-    "dev:firefox": "wxt --mode production -b firefox",
-    "build": "wxt build",
-    "build:firefox": "wxt build -b firefox",
-    "zip": "wxt zip",
-    "zip:firefox": "wxt zip -b firefox",
+    "dev": "pnpm convert:guide && wxt",
+    "dev:firefox": "pnpm convert:guide && wxt --mode production -b firefox",
+    "build": "pnpm convert:guide && wxt build",
+    "build:firefox": "pnpm convert:guide && wxt build -b firefox",
+    "zip": "pnpm convert:guide && wxt zip",
+    "zip:firefox": "pnpm convert:guide && wxt zip -b firefox",
     "compile": "tsc --noEmit",
-    "postinstall": "wxt prepare"
+    "convert:guide": "node scripts/md2html.js GUIDE-zh.md",
+    "postinstall": "wxt prepare",
+    "lint": "eslint 'entrypoints/**/*.{js,jsx,ts,tsx}' --fix=false"
   },
   "dependencies": {
     "@ant-design/colors": "^7.0.2",
@@ -45,8 +47,18 @@
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@types/yargs-parser": "^21.0.3",
+    "@typescript-eslint/parser": "^8.35.0",
     "@wxt-dev/module-react": "^1.1.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-prettier": "^5.5.1",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "github-markdown-css": "^5.8.1",
+    "github-slugger": "^2.0.0",
+    "marked": "^16.2.1",
+    "prettier": "^3.6.2",
     "typescript": "^5.5.4",
+    "vite": ">=6.1.6",
     "wxt": "^0.19.29",
     "yargs-parser": "^21.1.1"
   }

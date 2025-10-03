@@ -6,6 +6,7 @@ import {
   type FlatIndexLocationWithAlign,
 } from 'react-virtuoso';
 import { useIntlUtls } from '~/entrypoints/common/hooks/global';
+import { settingsUtils } from '~/entrypoints/common/storage';
 import type { TreeDataNodeTag, TreeDataNodeTabGroup, MoveToCallbackProps } from './types';
 import { StyledGroupList } from './Home.styled';
 import TabGroup from './TabGroup';
@@ -13,10 +14,10 @@ import { HomeContext } from './hooks/treeData';
 import { getSelectedCounts } from './utils';
 
 const ListItem = memo(
-  ({ tabGroup, virtual }: { tabGroup: TreeDataNodeTabGroup; virtual?: boolean }) => {
+  ({ tabGroup }: { tabGroup: TreeDataNodeTabGroup; virtual?: boolean }) => {
     const { treeDataHook } = useContext(HomeContext);
     const {
-      selectedTagKey,
+      // selectedTagKey,
       selectedTabGroupKey,
       handleSelect,
       refreshTreeData,
@@ -24,8 +25,11 @@ const ListItem = memo(
       handleTabGroupChange,
       handleTabGroupStarredChange,
       handleTabGroupDedup,
+      handleTabGroupCopy,
       handleTabGroupRestore,
     } = treeDataHook;
+
+    const settings = settingsUtils.settings || {};
 
     // 移动单个标签组
     const handleTabGroupMoveTo = async ({
@@ -33,7 +37,7 @@ const ListItem = memo(
       targetData,
       selected,
     }: MoveToCallbackProps) => {
-      refreshTreeData((treeData) => {
+      refreshTreeData(treeData => {
         if (selected) {
           const { groupId, tabs } = moveData || {};
           const { targetTagId, targetGroupId } = targetData || {};
@@ -65,20 +69,24 @@ const ListItem = memo(
     return (
       <TabGroup
         key={tabGroup.key}
+        tagId={tabGroup.parentKey}
+        tagLocked={tabGroup.parentData?.isLocked}
         selected={tabGroup.key === selectedTabGroupKey}
         // refreshKey={
         //   !virtual && tabGroup.key === selectedTabGroupKey ? refreshKey : undefined
         // }
         {...tabGroup.originData}
-        onChange={(data) => handleTabGroupChange(tabGroup, data)}
+        actionBtnStyle={settings.groupActionBtnStyle || 'text'}
+        onChange={data => handleTabGroupChange(tabGroup, data)}
         onRemove={() => handleTabGroupRemove(tabGroup)}
         onRestore={() => handleTabGroupRestore(tabGroup)}
-        onStarredChange={(isStarred) => handleTabGroupStarredChange(tabGroup, isStarred)}
+        onStarredChange={isStarred => handleTabGroupStarredChange(tabGroup, isStarred)}
         onDedup={() => handleTabGroupDedup(tabGroup)}
+        onCopy={handleTabGroupCopy}
         onMoveTo={handleTabGroupMoveTo}
       ></TabGroup>
     );
-  }
+  },
 );
 
 export default function TabGroupList({ virtual }: { virtual?: boolean }) {
@@ -94,7 +102,7 @@ export default function TabGroupList({ virtual }: { virtual?: boolean }) {
 
   const initialConfig = useMemo(() => {
     const index =
-      selectedTag?.children?.findIndex((group) => group.key === selectedTabGroupKey) || 0;
+      selectedTag?.children?.findIndex(group => group.key === selectedTabGroupKey) || 0;
     return {
       index: index > -1 ? index : 0,
       align: 'start',
@@ -106,8 +114,7 @@ export default function TabGroupList({ virtual }: { virtual?: boolean }) {
   const scrollHandler = useCallback(() => {
     if (virtual && virtuosoRef.current) {
       const index =
-        selectedTag?.children?.findIndex((group) => group.key === selectedTabGroupKey) ||
-        0;
+        selectedTag?.children?.findIndex(group => group.key === selectedTabGroupKey) || 0;
       virtuosoRef.current?.scrollToIndex({
         index: index > -1 ? index : 0,
         align: 'start',
@@ -128,7 +135,7 @@ export default function TabGroupList({ virtual }: { virtual?: boolean }) {
         body.scrollTo(0, groupTop + pagePaddingTop - window.innerHeight + 400);
       }
     }
-  }, [selectedTag, selectedTabGroupKey, refreshKey]);
+  }, [virtual, selectedTag, selectedTabGroupKey]);
 
   useEffect(() => {
     if (selectedTagKey === prevSelectedTagKey) {
@@ -139,15 +146,15 @@ export default function TabGroupList({ virtual }: { virtual?: boolean }) {
         scrollHandler();
       }, 100);
     }
-  }, [selectedTagKey, selectedTabGroupKey, refreshKey]);
+  }, [selectedTagKey, selectedTabGroupKey]);
 
   return (
     <StyledGroupList className="main-content-wrapper">
-      {virtual && (
+      {/* {virtual && (
         <div className="tip">
           <Typography.Text type="warning">{$fmt('home.tip.tooManyTabs')}</Typography.Text>
         </div>
-      )}
+      )} */}
       <div className="count-info">
         <span className="count-item">{$fmt('home.tag.countInfo')}：</span>
         <span className="count-item">
@@ -178,7 +185,7 @@ export default function TabGroupList({ virtual }: { virtual?: boolean }) {
               >
                 <ListItem tabGroup={tabGroup} virtual={virtual}></ListItem>
               </div>
-            )
+            ),
         )
       )}
     </StyledGroupList>

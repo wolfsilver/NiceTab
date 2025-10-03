@@ -1,39 +1,49 @@
 import { useContext, useState, useEffect, useMemo } from 'react';
-import { Space, Menu, Form, Button, Modal, theme, message } from 'antd';
+import { Menu, Form, Button, Modal, message } from 'antd';
 import type { MenuProps, FormProps } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
-import styled from 'styled-components';
 import { isEqual } from 'lodash-es';
 import { useBlocker } from 'react-router-dom';
 import { getCustomLocaleMessages } from '~/entrypoints/common/locale';
-import type { SettingsProps } from '~/entrypoints/types';
+import type { SettingsProps, TimeRange } from '~/entrypoints/types';
 import { settingsUtils } from '~/entrypoints/common/storage';
-import { ENUM_SETTINGS_PROPS, defaultLanguage } from '~/entrypoints/common/constants';
+import {
+  ENUM_SETTINGS_PROPS,
+  defaultLanguage,
+  defaultTimeRange,
+} from '~/entrypoints/common/constants';
 import { GlobalContext, useIntlUtls } from '~/entrypoints/common/hooks/global';
 import useUrlParams from '~/entrypoints/common/hooks/urlParams';
 import { sendRuntimeMessage, classNames } from '~/entrypoints/common/utils';
 import { reloadOtherAdminPage } from '~/entrypoints/common/tabs';
-import StickyFooter from '~/entrypoints/common/components/StickyFooter';
+// import StickyFooter from '~/entrypoints/common/components/StickyFooter';
 
 import FormModuleCommon from './FormModuleCommon';
 import FormModuleSend from './FormModuleSend';
 import FormModuleOpen from './FormModuleOpen';
+import FormModuleGlobalSearch from './FormModuleGlobalSearch';
+import FormModuleOtherActions from './FormModuleOtherActions';
 import FormModuleDisplay from './FormModuleDisplay';
 import FormModuleSync from './FormModuleSync';
-import FormModuleOtherActions from './FormModuleOtherActions';
 import {
   StyledSidebarWrapper,
   StyledMainWrapper,
-  StyledFooterWrapper,
+  // StyledFooterWrapper,
 } from './Settings.styled';
 
-const { LANGUAGE } = ENUM_SETTINGS_PROPS;
+const { LANGUAGE, AUTO_SYNC_TIME_RANGES } = ENUM_SETTINGS_PROPS;
 
 type MenuItem = Required<MenuProps>['items'][number];
 
+function handleTimeRanges(timeRanges?: TimeRange[]): TimeRange[] {
+  return (timeRanges || []).map((range) => [
+    range?.[0] || defaultTimeRange[0],
+    range?.[1] || defaultTimeRange[1],
+  ]);
+}
+
 export default function Settings() {
   const NiceGlobalContext = useContext(GlobalContext);
-  const { token } = theme.useToken();
   const { $fmt, locale } = useIntlUtls();
   const [messageApi, msgContextHolder] = message.useMessage();
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -56,6 +66,11 @@ export default function Settings() {
       {
         key: 'openTabs',
         label: $fmt('settings.block.openTabs'),
+        icon: <SettingOutlined />,
+      },
+      {
+        key: 'globalSearch',
+        label: $fmt('settings.block.globalSearch'),
         icon: <SettingOutlined />,
       },
       {
@@ -95,8 +110,14 @@ export default function Settings() {
 
   const onFinish: FormProps<SettingsProps>['onFinish'] = async (values) => {
     const settings = await settingsUtils.getSettings();
-    const newSettings = { ...settingsUtils.initialSettings, ...settings, ...values };
+    const newSettings = {
+      ...settingsUtils.initialSettings,
+      ...settings,
+      ...values,
+      [AUTO_SYNC_TIME_RANGES]: handleTimeRanges(values[AUTO_SYNC_TIME_RANGES]),
+    };
     console.log('Save Success: newSettings', newSettings);
+    form.setFieldsValue(newSettings);
 
     await settingsUtils.setSettings(newSettings);
     NiceGlobalContext.setSettings(newSettings);
@@ -113,8 +134,12 @@ export default function Settings() {
     }));
   };
 
+  const handleSave = () => {
+    form?.submit();
+  };
+
   useEffect(() => {
-    form?.setFieldValue(LANGUAGE, locale);
+    form.setFieldsValue({ [LANGUAGE]: locale });
   }, [locale]);
 
   const { urlParams } = useUrlParams();
@@ -137,6 +162,7 @@ export default function Settings() {
       {msgContextHolder}
       <Modal
         title={$fmt('common.confirmReminder')}
+        centered
         open={blocker.state === 'blocked'}
         onOk={() => blocker.proceed?.()}
         onCancel={() => blocker.reset?.()}
@@ -158,10 +184,17 @@ export default function Settings() {
           >
             <div className="sidebar-inner-content">
               <Menu
+                selectedKeys={[currModule]}
                 mode="vertical"
                 items={blockModuleOptions}
                 onClick={onModuleChange}
-              ></Menu>
+              />
+            </div>
+            <div className="sidebar-inner-footer">
+              {/* ******************* 保存 ******************* */}
+              <Button type="primary" onClick={handleSave}>
+                {$fmt('common.save')}
+              </Button>
             </div>
           </div>
         </StyledSidebarWrapper>
@@ -174,31 +207,25 @@ export default function Settings() {
             onFinish={onFinish}
           >
             {/* ******************* 通用设置 ******************* */}
-            {currModule === 'common' && <FormModuleCommon />}
+            <FormModuleCommon hidden={currModule !== 'common'} form={form} />
 
             {/* ******************* 发送标签页相关设置 ******************* */}
-            {currModule === 'sendTabs' && <FormModuleSend />}
+            <FormModuleSend hidden={currModule !== 'sendTabs'} form={form} />
 
             {/* ******************* 打开标签页相关设置 ******************* */}
-            {currModule === 'openTabs' && <FormModuleOpen />}
+            <FormModuleOpen hidden={currModule !== 'openTabs'} form={form} />
+
+            {/* ******************* 全局搜索相关设置 ******************* */}
+            <FormModuleGlobalSearch hidden={currModule !== 'globalSearch'} form={form} />
 
             {/* ******************* 其他操作相关设置 ******************* */}
-            {currModule === 'otherActions' && <FormModuleOtherActions />}
+            <FormModuleOtherActions hidden={currModule !== 'otherActions'} form={form} />
 
             {/* ******************* 展示相关设置 ******************* */}
-            {currModule === 'display' && <FormModuleDisplay />}
+            <FormModuleDisplay hidden={currModule !== 'display'} form={form} />
 
             {/* ******************* 远程同步相关设置 ******************* */}
-            {currModule === 'autoSync' && <FormModuleSync />}
-
-            {/* ******************* 保存 ******************* */}
-            <StickyFooter bottomGap={0} fullWidth>
-              <StyledFooterWrapper>
-                <Button type="primary" htmlType="submit">
-                  {$fmt('common.save')}
-                </Button>
-              </StyledFooterWrapper>
-            </StickyFooter>
+            <FormModuleSync hidden={currModule !== 'autoSync'} form={form} />
           </Form>
         </div>
       </StyledMainWrapper>

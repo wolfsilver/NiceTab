@@ -14,7 +14,7 @@ export default defineConfig({
     plugins: [svgr({ svgrOptions: { icon: true } })],
   }),
   manifest: {
-    name: 'Nice Tab Manager | 标签页管理器',
+    name: 'Nice Tab Manager',
     permissions: [
       'storage',
       'tabs',
@@ -31,6 +31,7 @@ export default defineConfig({
           extension_pages: "script-src 'self'; object-src 'self';",
         }
       : {
+          // extension_pages: "script-src 'self' 'wasm-unsafe-eval' http://localhost:8097/; object-src 'self';",
           extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
           sandbox:
             "sandbox allow-scripts; script-src 'self' https://api.github.com https://gitee.com; object-src 'self'",
@@ -54,6 +55,9 @@ export default defineConfig({
         },
         description: '__MSG_action_sendCurrentTab__',
       },
+      'action:globalSearch': {
+        description: '__MSG_action_globalSearch__',
+      },
       'action:sendOtherTabs': {
         description: '__MSG_action_sendOtherTabs__',
       },
@@ -62,6 +66,9 @@ export default defineConfig({
       },
       'action:sendRightTabs': {
         description: '__MSG_action_sendRightTabs__',
+      },
+      'action:startSync': {
+        description: '__MSG_action_startSync__',
       },
       // 激活option面板
       _execute_action: {

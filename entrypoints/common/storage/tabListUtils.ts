@@ -10,8 +10,10 @@ import type {
   SnapshotGroupItem,
   SnapshotTabItem,
   SnapshotItem,
+  InsertPositions,
 } from '~/entrypoints/types';
 import dayjs from 'dayjs';
+import { getCustomLocaleMessages } from '~/entrypoints/common/locale';
 import { ENUM_SETTINGS_PROPS, UNNAMED_TAG, UNNAMED_GROUP } from '../constants';
 import {
   isGroupSupported,
@@ -22,7 +24,7 @@ import {
   getUniqueList,
   getMergedList,
 } from '../utils';
-import { openNewGroup, openNewTab } from '../tabs';
+import { openNewTab } from '../tabs';
 import Store from './instanceStore';
 
 const {
@@ -30,7 +32,24 @@ const {
   ALLOW_DUPLICATE_TABS,
   ALLOW_DUPLICATE_GROUPS,
   LINK_TEMPLATE,
+  LANGUAGE,
+  GROUP_INSERT_POSITION,
+  TAB_INSERT_POSITION,
 } = ENUM_SETTINGS_PROPS;
+
+// 标签组按星标状态排序
+export function sortbyStarred(list: GroupItem[]) {
+  return list
+    .map((g, idx) => ({ ...g, idx }))
+    .sort((a, b) => {
+      if (!!a.isStarred === !!b.isStarred) {
+        return a.idx - b.idx;
+      } else {
+        return b.isStarred ? 1 : -1;
+      }
+    })
+    .map((g) => omit(g, ['idx']));
+}
 
 /**
  * @description: 列表去重（新列表从队首插入）
@@ -87,11 +106,7 @@ export function getMergedGroupList(
   let resultGroups = [...resultMap.values()];
   const newGroups = [...newMap.values()];
 
-  const unstarredIndex = resultGroups.findIndex((g) => !g.isStarred);
-  const idx = unstarredIndex > -1 ? unstarredIndex : resultGroups.length;
-  resultGroups.splice(idx, 0, ...newGroups);
-
-  return resultGroups;
+  return sortbyStarred([...resultGroups, ...newGroups]);
 }
 
 /**
@@ -100,6 +115,7 @@ export function getMergedGroupList(
  * @param insertList 新插入的列表
  * @param key 合并对象依据的字段名
  * @param exceptValue item[key] = exceptValue 的数据项不合并
+ * @param insertPosition 插入到队首还是队尾
  * @return 返回合并后的列表
  */
 export function mergeGroupsAndTabs({
@@ -107,11 +123,13 @@ export function mergeGroupsAndTabs({
   insertList,
   key = 'groupName',
   exceptValue,
+  insertPosition = 'top',
 }: {
   targetList: GroupItem[];
   insertList: GroupItem[];
   key?: keyof GroupItem;
   exceptValue?: string | number | boolean;
+  insertPosition?: InsertPositions;
 }) {
   // 分离不需要合并的数据项
   function getSeparatedList(list: GroupItem[]) {
@@ -132,8 +150,8 @@ export function mergeGroupsAndTabs({
 
   const mergedList = getMergedGroupList(
     {
-      list: _tResultList,
-      insertList: _iResultList,
+      list: insertPosition === 'top' ? _iResultList : _tResultList,
+      insertList: insertPosition === 'top' ? _tResultList : _iResultList,
       key,
     },
     (prev, curr) => {
@@ -142,7 +160,20 @@ export function mergeGroupsAndTabs({
     }
   );
 
-  return [...mergedList, ..._tExceptList, ..._iExceptList];
+  const tExceptList = insertPosition === 'top' ? _iExceptList : _tExceptList;
+  const iExceptList = insertPosition === 'top' ? _tExceptList : _iExceptList;
+  return [...mergedList, ...tExceptList, ...iExceptList];
+}
+
+export function getCloneGroup(group: GroupItem) {
+  return {
+    ...group,
+    groupId: getRandomId(),
+    tabList: group.tabList?.map((tab) => ({
+      ...tab,
+      tabId: getRandomId(),
+    })),
+  };
 }
 
 // tab列表工具类 (tag: 分类， tabGroup: 标签组， tab: 标签页)
@@ -361,6 +392,26 @@ export default class TabListUtils {
     }
     await this.setTagList(tagList);
   }
+  // 复制标签组
+  async cloneGroup(groupId: string) {
+    const settings = await Store.settingsUtils.getSettings();
+    const language = settings[LANGUAGE];
+    const customMessages = getCustomLocaleMessages(language);
+    const tagList = await this.getTagList();
+    for (let t of tagList) {
+      const groupIdx = t.groupList?.findIndex?.((g) => g.groupId === groupId);
+      if (groupIdx != undefined && ~groupIdx) {
+        const group = t.groupList[groupIdx];
+        t.groupList.splice(groupIdx + 1, 0, {
+          ...getCloneGroup(group),
+          groupName: `${group.groupName}_${customMessages['common.clone']}`,
+        });
+        break;
+      }
+    }
+
+    await this.setTagList(tagList);
+  }
   // 切换标签组星标状态
   async toggleTabGroupStarred(tagId: Key, groupId: Key, isStarred: boolean) {
     const tagList = await this.getTagList();
@@ -521,10 +572,12 @@ export default class TabListUtils {
   async tabGroupMoveThrough({
     sourceGroupId,
     targetTagId,
+    isCopy = false,
     autoMerge = false,
   }: {
     sourceGroupId: Key;
     targetTagId: Key;
+    isCopy?: boolean;
     autoMerge?: boolean;
   }) {
     const tagList = await this.getTagList();
@@ -556,30 +609,40 @@ export default class TabListUtils {
 
     if (isSourceFound && isTargetFound && sourceGroup) {
       const sourceTag = tagList?.[sourceTagIndex];
-      sourceTag?.groupList?.splice(sourceGroupIndex, 1);
+      if (!isCopy) {
+        sourceTag?.groupList?.splice(sourceGroupIndex, 1);
+      }
 
       const targetTag = tagList?.[targetTagIndex];
       const sameNameGroupIndex = targetTag?.groupList?.findIndex(
         (g) => g.groupName === sourceGroup?.groupName
       );
+
+      const settings = await Store.settingsUtils.getSettings();
+      const insertPosition = settings?.[GROUP_INSERT_POSITION] || 'top';
+      const targetGroup = isCopy ? getCloneGroup(sourceGroup) : { ...sourceGroup };
+
       // 如果开启自动合并，则同名标签组会自动合并
       if (autoMerge && ~sameNameGroupIndex) {
         const targetSameNameGroup = targetTag?.groupList[sameNameGroupIndex];
-        targetTag?.groupList?.splice(sameNameGroupIndex, 1, {
-          ...targetSameNameGroup,
-          tabList: getUniqueList(
-            [...targetSameNameGroup?.tabList, ...sourceGroup?.tabList],
-            'url'
-          ),
+
+        targetTag.groupList = mergeGroupsAndTabs({
+          targetList: targetTag.groupList || [],
+          insertList: [targetGroup],
+          // exceptValue: UNNAMED_GROUP,
+          insertPosition,
         });
         await this.setTagList(tagList);
         return { targetGroupId: targetSameNameGroup.groupId };
       } else {
-        // 穿越操作改为往队尾插入
-        targetTag?.groupList.push(sourceGroup);
+        targetTag.groupList = this.groupListSortbyStarred({
+          list: targetTag?.groupList,
+          insertList: [targetGroup],
+          insertPosition,
+        });
 
         await this.setTagList(tagList);
-        return { targetGroupId: sourceGroup.groupId };
+        return { targetGroupId: targetGroup.groupId };
       }
     }
 
@@ -590,10 +653,12 @@ export default class TabListUtils {
   async allTabGroupsMoveThrough({
     sourceTagId,
     targetTagId,
+    isCopy = false,
     autoMerge = false,
   }: {
     sourceTagId: Key;
     targetTagId: Key;
+    isCopy?: boolean;
     autoMerge?: boolean;
   }) {
     const tagList = await this.getTagList();
@@ -617,22 +682,32 @@ export default class TabListUtils {
 
     if (isSourceFound && isTargetFound) {
       const sourceTag = tagList?.[sourceTagIndex];
-      const allSourceGroups = sourceTag?.groupList?.splice(0);
-
+      let allSourceGroups: GroupItem[] = [];
+      if (isCopy) {
+        allSourceGroups = sourceTag.groupList?.map((group) => getCloneGroup(group));
+      } else {
+        allSourceGroups = sourceTag.groupList?.splice(0);
+      }
       const targetTag = tagList?.[targetTagIndex];
 
+      const settings = await Store.settingsUtils.getSettings();
+      const insertPosition = settings?.[GROUP_INSERT_POSITION] || 'top';
       // 如果开启自动合并，则同名标签组会自动合并
       if (autoMerge) {
         targetTag.groupList = mergeGroupsAndTabs({
           targetList: targetTag.groupList || [],
           insertList: allSourceGroups,
           // exceptValue: UNNAMED_GROUP,
+          insertPosition,
         });
 
         await this.setTagList(tagList);
       } else {
-        // 穿越操作改为往队尾插入
-        targetTag.groupList = [...targetTag?.groupList, ...allSourceGroups];
+        targetTag.groupList = this.groupListSortbyStarred({
+          list: targetTag?.groupList,
+          insertList: allSourceGroups,
+          insertPosition,
+        });
         await this.setTagList(tagList);
       }
 
@@ -692,6 +767,21 @@ export default class TabListUtils {
 
     tag.groupList = tag.groupList?.slice(0, unstarredIndex).concat(doSortList);
     await this.setTagList(tagList);
+  }
+
+  // 标签组按星标状态排序
+  groupListSortbyStarred({
+    list,
+    insertList,
+    insertPosition,
+  }: {
+    list: GroupItem[];
+    insertList: GroupItem[];
+    insertPosition: InsertPositions;
+  }) {
+    const _list =
+      insertPosition === 'top' ? [...insertList, ...list] : [...list, ...insertList];
+    return sortbyStarred(_list);
   }
 
   /* 标签相关方法 */
@@ -773,8 +863,8 @@ export default class TabListUtils {
 
     tag0.groupList = getMergedGroupList(
       {
-        list: tag0.groupList,
-        insertList: newGroups,
+        list: newGroups,
+        insertList: tag0.groupList,
         key: 'groupName',
       },
       (prev, curr) => {
@@ -980,6 +1070,30 @@ export default class TabListUtils {
     }
     await this.setTagList(tagList);
   }
+  // 复制标签页
+  async copyTabs(groupId: string, tabs: TabItem[]) {
+    const tagList = await this.getTagList();
+    for (let t of tagList) {
+      const groupIdx = t.groupList?.findIndex?.((g) => g.groupId === groupId);
+      if (groupIdx != undefined && ~groupIdx) {
+        const group = t.groupList[groupIdx];
+        const lastTab = tabs[tabs.length - 1];
+        const tabIdx = group.tabList?.findLastIndex?.(
+          (item) => item.tabId === lastTab.tabId
+        );
+        if (tabIdx != undefined && ~tabIdx) {
+          const newTabs = tabs.map((item) => ({
+            ...item,
+            tabId: getRandomId(),
+          }));
+          group.tabList.splice(tabIdx + 1, 0, ...newTabs);
+        }
+        break;
+      }
+    }
+
+    await this.setTagList(tagList);
+  }
   // tab标签页拖拽
   async onTabDrop(
     sourceGroupId: Key,
@@ -1070,12 +1184,14 @@ export default class TabListUtils {
     targetTagId,
     targetGroupId,
     tabs,
+    isCopy,
     autoMerge = false,
   }: {
     sourceGroupId: Key;
     targetTagId: Key;
     targetGroupId: Key;
     tabs: TabItem[];
+    isCopy?: boolean;
     autoMerge?: boolean;
   }) {
     const tagList = await this.getTagList();
@@ -1098,7 +1214,9 @@ export default class TabListUtils {
           isSourceFound = true;
           sourceTagIndex = tIndex;
           sourceGroupIndex = gIndex;
-          group.tabList = group.tabList?.filter((tab) => !tabIds.includes(tab.tabId));
+          if (!isCopy) {
+            group.tabList = group.tabList?.filter((tab) => !tabIds.includes(tab.tabId));
+          }
         } else if (group.groupId === targetGroupId) {
           isTargetFound = true;
           targetGroupIndex = gIndex;
@@ -1112,7 +1230,15 @@ export default class TabListUtils {
       const tag = tagList[targetTagIndex];
       const group = tag.groupList[targetGroupIndex];
       if (group) {
-        let newTabList = [...group.tabList, ...tabs];
+        const settings = await Store.settingsUtils.getSettings();
+        const insertPosition = settings?.[TAB_INSERT_POSITION] || 'bottom';
+        const moveTabList = isCopy
+          ? tabs.map((tab) => ({ ...tab, tabId: getRandomId() }))
+          : tabs;
+        let newTabList =
+          insertPosition === 'bottom'
+            ? [...group.tabList].concat(moveTabList)
+            : [...moveTabList].concat(group.tabList);
         // 如果开启自动合并，则标签页去重
         if (autoMerge) {
           newTabList = getUniqueList(newTabList, 'url');
@@ -1133,11 +1259,32 @@ export default class TabListUtils {
 
     await this.setTagList(tagList);
   }
+  // 标签页按名称排序
+  async tabsSortbyName(sortType: string, groupId: Key, tagId: Key) {
+    const tagList = await this.getTagList();
+
+    for (const tag of tagList) {
+      if (tag.tagId !== tagId) continue;
+      for (const group of tag?.groupList) {
+        if (group.groupId !== groupId) continue;
+
+        if (sortType === 'ascending') {
+          group.tabList?.sort((a, b) => a.title!?.localeCompare(b.title!));
+        } else {
+          group.tabList?.sort((a, b) => b.title!?.localeCompare(a.title!));
+        }
+      }
+    }
+
+    await this.setTagList(tagList);
+  }
 
   // 导入合并
   async mergeTags(source: TagItem[], target: TagItem[]) {
     const targetMap = new Map<TagItem['tagName'], TagItem>();
     const newTagMap = new Map<TagItem['tagName'], TagItem>();
+    const settings = await Store.settingsUtils.getSettings();
+    const insertPosition = settings?.[GROUP_INSERT_POSITION] || 'top';
 
     for (let tag of target) {
       let mapTag = targetMap.get(tag.tagName);
@@ -1148,6 +1295,7 @@ export default class TabListUtils {
             targetList: mapTag.groupList,
             insertList: tag.groupList,
             exceptValue: UNNAMED_GROUP,
+            insertPosition,
           }),
         };
         targetMap.set(tag.tagName, mapTag);
@@ -1163,6 +1311,7 @@ export default class TabListUtils {
           targetList: mapTag.groupList,
           insertList: tag.groupList,
           exceptValue: UNNAMED_GROUP,
+          insertPosition,
         });
 
         targetMap.set(tag.tagName, mapTag);
@@ -1173,6 +1322,7 @@ export default class TabListUtils {
             targetList: newMapTag.groupList,
             insertList: tag.groupList,
             exceptValue: UNNAMED_GROUP,
+            insertPosition,
           });
 
           newTagMap.set(tag.tagName, newMapTag);
@@ -1183,6 +1333,7 @@ export default class TabListUtils {
               targetList: tag.groupList,
               insertList: [],
               exceptValue: UNNAMED_GROUP,
+              insertPosition,
             }),
           });
         }
@@ -1221,10 +1372,13 @@ export default class TabListUtils {
       const stagingAreaInsertIndex = tags?.findIndex((tag) => tag?.static);
 
       if (~stagingAreaInsertIndex) {
+        const settings = await Store.settingsUtils.getSettings();
+        const insertPosition = settings?.[GROUP_INSERT_POSITION] || 'top';
         stagingAreaTag.groupList = mergeGroupsAndTabs({
           targetList: stagingAreaTag.groupList,
           insertList: tags?.[stagingAreaInsertIndex].groupList,
           exceptValue: UNNAMED_GROUP,
+          insertPosition,
         });
         tags.splice(stagingAreaInsertIndex, 1);
       }

@@ -125,7 +125,7 @@ export default function RecycleBin() {
           canDrag={false}
           canDrop={false}
           allowGroupActions={['remove', 'recover']}
-          allowTabActions={['remove', 'recover']}
+          allowTabActions={['open', 'remove', 'recover']}
           onRemove={() => handleTabGroupRemove(tag, group)}
           onRecover={() => handleTabGroupRecover(tag, group)}
           onTabChange={(tabItem: TabItem) => handleTabItemChange(tag, group, tabItem)}
@@ -180,6 +180,7 @@ export default function RecycleBin() {
       <Modal
         title={$fmt('home.recoverTitle')}
         width={400}
+        centered
         open={recoverModalVisible}
         onOk={handleRecoverConfirm}
         onCancel={() => setRecoverModalVisible(false)}
@@ -190,6 +191,7 @@ export default function RecycleBin() {
       <Modal
         title={$fmt('home.clearTitle')}
         width={400}
+        centered
         open={confirmModalVisible}
         onOk={handleClearConfirm}
         onCancel={() => setConfirmModalVisible(false)}

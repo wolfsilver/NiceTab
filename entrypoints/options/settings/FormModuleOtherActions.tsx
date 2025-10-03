@@ -1,4 +1,5 @@
 import { Space, Form, Input, InputNumber, Radio, Typography, theme } from 'antd';
+import type { FormItemProps, FormInstance } from 'antd';
 import type { SettingsProps } from '~/entrypoints/types';
 import { ENUM_SETTINGS_PROPS } from '~/entrypoints/common/constants';
 import { useIntlUtls } from '~/entrypoints/common/hooks/global';
@@ -9,18 +10,29 @@ const {
   CONFIRM_BEFORE_DELETING_TABS,
   LINK_TEMPLATE,
   TAB_COUNT_THRESHOLD,
+  GROUP_INSERT_POSITION,
+  TAB_INSERT_POSITION,
 } = ENUM_SETTINGS_PROPS;
 
 const defaultTemplate = String.raw`{{url}} | {{title}}`;
 
-export default function FormModule() {
+export default function FormModuleOtherActions(
+  props: FormItemProps & { form: FormInstance<SettingsProps> }
+) {
   const { token } = theme.useToken();
   const { $fmt } = useIntlUtls();
+  const { form, ...formItemProps } = props;
 
-  const [form] = Form.useForm();
+  const onQuickActionChange = useCallback(
+    (val: string) => {
+      // console.log('val', val);
+      form.setFieldsValue({ [LINK_TEMPLATE]: val });
+    },
+    [form]
+  );
 
   return (
-    <>
+    <Form.Item noStyle {...formItemProps}>
       {/* 是否删除未锁定的空标签组 */}
       <Form.Item<SettingsProps>
         label={$fmt({
@@ -28,6 +40,7 @@ export default function FormModule() {
           values: { mark: '：' },
         })}
         name={DELETE_UNLOCKED_EMPTY_GROUP}
+        {...formItemProps}
       >
         <Radio.Group>
           <Radio value={true}>
@@ -53,7 +66,7 @@ export default function FormModule() {
       </Form.Item>
 
       {/* 单个分类中标签页数量超过预定值则开启虚拟滚动 */}
-      <Form.Item<SettingsProps>
+      {/* <Form.Item<SettingsProps>
         label={$fmt({
           id: `settings.${TAB_COUNT_THRESHOLD}`,
           values: { mark: '：' },
@@ -76,7 +89,7 @@ export default function FormModule() {
           keyboard={true}
           style={{ width: '300px' }}
         />
-      </Form.Item>
+      </Form.Item> */}
 
       {/* 复制链接的格式 */}
       <Form.Item<SettingsProps>
@@ -99,14 +112,49 @@ export default function FormModule() {
               )}: ${defaultTemplate}`}
             />
           </Form.Item>
-          <QuickActions
-            onChange={(val) => {
-              console.log('val', val);
-              form.setFieldValue(LINK_TEMPLATE, val);
-            }}
-          ></QuickActions>
+          <QuickActions onChange={onQuickActionChange}></QuickActions>
         </Space>
       </Form.Item>
-    </>
+
+      {/* 标签组插入位置 */}
+      <Form.Item<SettingsProps>
+        label={$fmt(`settings.${GROUP_INSERT_POSITION}`)}
+        name={GROUP_INSERT_POSITION}
+        tooltip={{
+          color: token.colorBgElevated,
+          title: (
+            <Typography.Text>
+              {$fmt(`settings.${GROUP_INSERT_POSITION}.tooltip`)}
+            </Typography.Text>
+          ),
+          styles: { root: { maxWidth: '320px', width: '320px' } },
+        }}
+      >
+        <Radio.Group>
+          <Radio value="top">{$fmt('common.top')}</Radio>
+          <Radio value="bottom">{$fmt('common.bottom')}</Radio>
+        </Radio.Group>
+      </Form.Item>
+
+      {/* 标签页插入位置 */}
+      <Form.Item<SettingsProps>
+        label={$fmt(`settings.${TAB_INSERT_POSITION}`)}
+        name={TAB_INSERT_POSITION}
+        tooltip={{
+          color: token.colorBgElevated,
+          title: (
+            <Typography.Text>
+              {$fmt(`settings.${TAB_INSERT_POSITION}.tooltip`)}
+            </Typography.Text>
+          ),
+          styles: { root: { maxWidth: '320px', width: '320px' } },
+        }}
+      >
+        <Radio.Group>
+          <Radio value="top">{$fmt('common.top')}</Radio>
+          <Radio value="bottom">{$fmt('common.bottom')}</Radio>
+        </Radio.Group>
+      </Form.Item>
+    </Form.Item>
   );
 }

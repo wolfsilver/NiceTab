@@ -16,7 +16,8 @@ export type RuntimeMsgType =
   | 'setThemeType'
   | 'setLocale'
   | 'openAdminRoutePage'
-  | 'reloadAdminPage'
+  | 'reloadAllAdminPage'
+  | 'reloadOtherAdminPage'
   | 'sync:sync-status-change--gist'
   | 'sync:sync-status-change--webdav'
   | 'sendTabsActionStart'
@@ -48,8 +49,12 @@ export interface RuntimeMsgOpenAdminRoutePage {
   msgType: 'openAdminRoutePage';
   data: { path: string; query?: Record<string, any> };
 }
-export interface RuntimeMsgReloadAdminPage {
-  msgType: 'reloadAdminPage';
+export interface RuntimeMsgReloadAllAdminPage {
+  msgType: 'reloadAllAdminPage';
+  data: {};
+}
+export interface RuntimeMsgReloadOtherAdminPage {
+  msgType: 'reloadOtherAdminPage';
   data: { currWindowId?: number };
 }
 export interface RuntimeMsgSyncStatusChangeGist {
@@ -62,7 +67,7 @@ export interface RuntimeMsgSyncStatusChangeWebdav {
 }
 export interface RuntimeMsgSendTabsActionStart {
   msgType: 'sendTabsActionStart';
-  data: { actionName: string; };
+  data: { actionName: string };
 }
 export interface RuntimeMsgSendTabsActionConfirm {
   msgType: 'sendTabsActionConfirm';
@@ -75,7 +80,8 @@ export type RuntimeMsgBaseProps =
   | RuntimeMsgSetThemeType
   | RuntimeMsgSetLocale
   | RuntimeMsgOpenAdminRoutePage
-  | RuntimeMsgReloadAdminPage
+  | RuntimeMsgReloadAllAdminPage
+  | RuntimeMsgReloadOtherAdminPage
   | RuntimeMsgSyncStatusChangeGist
   | RuntimeMsgSyncStatusChangeWebdav
   | RuntimeMsgSendTabsActionStart
@@ -98,8 +104,10 @@ export type SendRuntimeMessageBaseProps<T extends RuntimeMsgType> =
     ? RuntimeMsgSetLocale
     : T extends 'openAdminRoutePage'
     ? RuntimeMsgOpenAdminRoutePage
-    : T extends 'reloadAdminPage'
-    ? RuntimeMsgReloadAdminPage
+    : T extends 'reloadAllAdminPage'
+    ? RuntimeMsgReloadAllAdminPage
+    : T extends 'reloadOtherAdminPage'
+    ? RuntimeMsgReloadOtherAdminPage
     : T extends 'sync:sync-status-change--gist'
     ? RuntimeMsgSyncStatusChangeGist
     : T extends 'sync:sync-status-change--webdav'
@@ -117,7 +125,10 @@ export type SendRuntimeMessageParams<T extends RuntimeMsgType = any> =
   };
 
 /* 给tabs标签页发送消息 */
-export type SendTabMsgType = 'action:open-send-target-modal' | 'action:callback-message';
+export type SendTabMsgType =
+  | 'action:open-send-target-modal'
+  | 'action:callback-message'
+  | 'action:global-search-panel-data-refesh';
 
 export interface SendTabMsgOpenSendTargetModal {
   msgType: 'action:open-send-target-modal';
@@ -134,15 +145,30 @@ export interface SendTabMsgCallbackMessage {
   };
 }
 
+export interface SendTabMsgOpenGlobalSearchModal {
+  msgType: 'action:open-global-search-modal';
+  data: {
+    currWindowId?: number;
+  };
+}
+
+export interface SendTabMsgRefreshGlobalSearchModal {
+  msgType: 'action:refresh-global-search-modal';
+  data?: {};
+}
+
 export type SendTabMsgBaseProps =
   | RuntimeMsgBaseProps
   | SendTabMsgOpenSendTargetModal
-  | SendTabMsgCallbackMessage;
+  | SendTabMsgCallbackMessage
+  | SendTabMsgOpenGlobalSearchModal
+  | SendTabMsgRefreshGlobalSearchModal;
 
 // sendTabMessage event props
 export type SendTabMsgEventProps = SendTabMsgBaseProps & {
   onlyCurrentTab?: boolean;
   onlyCurrentWindow?: boolean;
+  sendToAdminTab?: boolean;
 };
 
 export default { name: 'runtime-msg-types' };

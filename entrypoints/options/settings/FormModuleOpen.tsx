@@ -1,4 +1,5 @@
 import { Form, Radio, Typography, theme } from 'antd';
+import type { FormItemProps, FormInstance } from 'antd';
 import type { SettingsProps } from '~/entrypoints/types';
 import { ENUM_SETTINGS_PROPS } from '~/entrypoints/common/constants';
 import { useIntlUtls } from '~/entrypoints/common/hooks/global';
@@ -11,16 +12,20 @@ const {
   OPEN_TAB_MODIFIER_KEY,
   UNNAMED_GROUP_RESTORE_AS_GROUP,
   NAMED_GROUP_RESTORE_AS_GROUP,
+  DISCARD_WHEN_OPEN_TABS,
 } = ENUM_SETTINGS_PROPS;
 
 const modifierKeyLabels = getKeysByOS();
 
-export default function FormModule() {
+export default function FormModuleOpen(
+  props: FormItemProps & { form: FormInstance<SettingsProps> },
+) {
   const { token } = theme.useToken();
   const { $fmt } = useIntlUtls();
+  const { form, ...formItemProps } = props;
 
   return (
-    <>
+    <Form.Item noStyle {...formItemProps}>
       {/* 是否在新窗口打开标签组 */}
       <Form.Item<SettingsProps>
         label={$fmt({
@@ -28,6 +33,7 @@ export default function FormModule() {
           values: { mark: '：' },
         })}
         name={RESTORE_IN_NEW_WINDOW}
+        {...formItemProps}
       >
         <Radio.Group>
           <Radio value={true}>{$fmt('common.yes')}</Radio>
@@ -45,6 +51,19 @@ export default function FormModule() {
         <Radio.Group>
           <Radio value={false}>{$fmt(`settings.${DELETE_AFTER_RESTORE}.no`)}</Radio>
           <Radio value={true}>{$fmt(`settings.${DELETE_AFTER_RESTORE}.yes`)}</Radio>
+        </Radio.Group>
+      </Form.Item>
+      {/* 是否以休眠方式打开标签页 */}
+      <Form.Item<SettingsProps>
+        label={$fmt({
+          id: `settings.${DISCARD_WHEN_OPEN_TABS}`,
+          values: { mark: '：' },
+        })}
+        name={DISCARD_WHEN_OPEN_TABS}
+      >
+        <Radio.Group>
+          <Radio value={true}>{$fmt(`common.yes`)}</Radio>
+          <Radio value={false}>{$fmt(`common.no`)}</Radio>
         </Radio.Group>
       </Form.Item>
       {/* 静默打开标签页修饰键 */}
@@ -104,6 +123,6 @@ export default function FormModule() {
           </Form.Item>
         </>
       )}
-    </>
+    </Form.Item>
   );
 }

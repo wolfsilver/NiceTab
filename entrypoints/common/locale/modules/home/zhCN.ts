@@ -31,6 +31,8 @@ const zhCN = {
   'home.tag.remove': '删除',
   'home.tag.recover': '还原',
   'home.tag.countInfo': '当前分类统计',
+  'home.tag.lock': '锁定该分类',
+  'home.tag.unlock': '解锁该分类',
 
   'home.tabGroup.add': '创建标签组',
   'home.tabGroup.remove': '删除该组',
@@ -41,6 +43,8 @@ const zhCN = {
   'home.tabGroup.unstar': '取消星标',
   'home.tabGroup.recover': '还原该组',
   'home.tabGroup.open': '打开该组',
+  'home.tabGroup.tabsSortAsc': '标签名称升序',
+  'home.tabGroup.tabsSortDesc': '标签名称降序',
 
   'home.tabGroup.count': '{count}个标签组',
   'home.tabGroup.name': '标签组名称',
@@ -90,6 +94,8 @@ const zhCN = {
   'home.help.hotkey.modifyTip': '快捷键修改完后，会立即生效，但右键菜单中的快捷键按键名需在切换浏览器tab后自动更新。',
 
   'home.moveTo.missingTip': '请选择{type}',
+  'home.moveTo.copyLabel': '复制所选项',
+  'home.moveTo.copyTip': '勾选后，则将所选项复制到目标分类/分组中。',
   'home.moveTo.mergeLabel': '是否合并重复项',
   'home.moveTo.mergeTip.1': '1、勾选后，如果移动标签页，则与目标分组中相同 url 的标签页合并（去重）。',
   'home.moveTo.mergeTip.2': '2、勾选后，如果移动标签组，则与目标分类中同名的标签组合并，标签页去重。',

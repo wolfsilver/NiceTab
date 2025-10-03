@@ -1,15 +1,31 @@
-import { useEffect, useRef, useState, useMemo, memo } from 'react';
-import { theme, message, Modal, Space, Divider, Checkbox, Spin, Skeleton } from 'antd';
+import { useEffect, useRef, useState, useMemo, memo, useCallback } from 'react';
+import { theme, message, Modal, Checkbox, Spin, Skeleton } from 'antd';
 import type { CheckboxProps } from 'antd';
-import { LockOutlined, StarOutlined, CloseOutlined } from '@ant-design/icons';
+import {
+  CloseOutlined,
+  DeleteOutlined,
+  LockOutlined,
+  LockFilled,
+  UnlockOutlined,
+  StarOutlined,
+  StarFilled,
+  ExportOutlined,
+  SendOutlined,
+  CopyOutlined,
+  BlockOutlined,
+  SortAscendingOutlined,
+  SortDescendingOutlined,
+} from '@ant-design/icons';
 import copyToClipboard from 'copy-to-clipboard';
-import { GroupItem, TabItem } from '~/entrypoints/types';
-import { StyledActionIconBtn } from '~/entrypoints/common/style/Common.styled';
+import { IconRepeat } from '~/entrypoints/common/components/icon/CustomIcon';
+import { GroupItem, TabItem, ActionBtnStyle } from '~/entrypoints/types';
+import { type LocaleKeys } from '~/entrypoints/common/locale';
 import {
   ENUM_COLORS,
   UNNAMED_GROUP,
   ENUM_SETTINGS_PROPS,
 } from '~/entrypoints/common/constants';
+import { classNames } from '~/entrypoints/common/utils';
 import { useIntlUtls } from '~/entrypoints/common/hooks/global';
 import { tabListUtils, settingsUtils } from '~/entrypoints/common/storage';
 import DndComponent from '~/entrypoints/common/components/DndComponent';
@@ -18,6 +34,7 @@ import DropComponent from '~/entrypoints/common/components/DropComponent';
 import { HomeContext } from './hooks/treeData';
 import { eventEmitter } from './hooks/homeCustomEvent';
 import EditInput from '../components/EditInput';
+import ActionBtnList, { type ActionOptionItem } from '../components/ActionBtnList';
 import TabListItem from './TabListItem';
 import {
   StyledGroupWrapper,
@@ -30,45 +47,53 @@ import type {
   DndTabItemOnDropCallback,
   MoveToCallbackProps,
 } from './types';
-import { dndKeys } from './constants';
+import {
+  dndKeys,
+  defaultGroupActions,
+  defaultTabActions,
+  groupActionOptions,
+  tabsActionOptions,
+  type GroupActionName,
+  type TabActionName,
+  type ActionOption,
+} from './constants';
 import MoveToModal from './MoveToModal';
 import useMoveTo from './hooks/moveTo';
+import useMultiSelection from './hooks/multiSelection';
 
 const dndKey = dndKeys.tabItem;
-const { CONFIRM_BEFORE_DELETING_TABS } = ENUM_SETTINGS_PROPS;
+const {
+  CONFIRM_BEFORE_DELETING_TABS,
+  DELETE_AFTER_RESTORE,
+  GROUP_ACTION_BTNS_COMMONLY_USED,
+} = ENUM_SETTINGS_PROPS;
 
 type TabGroupProps = GroupItem & {
+  tagId?: string;
+  tagLocked?: boolean;
   canDrag?: boolean;
   canDrop?: boolean;
-  allowGroupActions?: string[];
-  allowTabActions?: string[];
+  allowGroupActions?: GroupActionName[];
+  allowTabActions?: TabActionName[];
   selected?: boolean;
+  actionBtnStyle?: ActionBtnStyle;
   onChange?: (data: Partial<GroupItem>) => void;
   onRemove?: () => void;
   onRestore?: () => void;
   onStarredChange?: (isStarred: boolean) => void;
   onDedup?: () => void;
+  onCopy?: (groupId: string) => void;
   onRecover?: () => void;
   // onTabChange?: (data: TabItem) => void;
   // onTabRemove?: (groupId: string, tabs: TabItem[]) => void;
   onMoveTo?: ({ moveData, targetData, selected }: MoveToCallbackProps) => void;
 };
 
-const defaultGroupActions = [
-  'remove',
-  'rename',
-  'restore',
-  'lock',
-  'star',
-  'dedup',
-  'moveTo',
-  'copyLinks',
-];
-const defaultTabActions = ['remove', 'moveTo'];
-
 const blockSize = 50;
 
 function TabGroup({
+  tagId,
+  tagLocked,
   groupId,
   groupName,
   createTime,
@@ -80,11 +105,13 @@ function TabGroup({
   allowTabActions = defaultTabActions,
   canDrag = true,
   canDrop = true,
+  actionBtnStyle = 'text',
   onChange,
   onRemove,
   onRestore,
   onStarredChange,
   onDedup,
+  onCopy,
   onRecover,
   onMoveTo,
 }: TabGroupProps) {
@@ -93,6 +120,7 @@ function TabGroup({
   const { $fmt } = useIntlUtls();
   const [tabsRemoveModal, tabsRemoveContextHolder] = Modal.useModal();
   const groupRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
   const [selectedTabIds, setSelectedTabIds] = useState<string[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [dedupModalVisible, setDedupModalVisible] = useState(false);
@@ -107,10 +135,22 @@ function TabGroup({
   } = useMoveTo();
   const { treeDataHook } = useContext(HomeContext);
 
+  const tag = useMemo(() => {
+    return { isLocked: tagLocked };
+  }, [tagLocked]);
+
   const group = useMemo(
     () => ({ groupId, groupName, createTime, isLocked, isStarred, selected }),
-    [groupId, groupName, createTime, isLocked, isStarred, selected]
+    [groupId, groupName, createTime, isLocked, isStarred, selected],
   );
+
+  // 框选相关状态
+  useMultiSelection({
+    groupData: group,
+    container: tabListRef.current!,
+    selectedTabIds,
+    setSelectedTabIds,
+  });
 
   const removeDesc = useMemo(() => {
     const typeName = $fmt(`home.tabGroup`);
@@ -124,8 +164,8 @@ function TabGroup({
 
   // 已选择的tabItem数组
   const selectedTabs = useMemo(() => {
-    return tabList.filter((tab) => selectedTabIds.includes(tab.tabId));
-  }, [selectedTabIds]);
+    return tabList.filter(tab => selectedTabIds.includes(tab.tabId));
+  }, [tabList, selectedTabIds]);
   // 是否全选
   const isAllChecked = useMemo(() => {
     return tabList.length > 0 && selectedTabIds.length === tabList.length;
@@ -136,10 +176,10 @@ function TabGroup({
     return selectedTabIds.length > 0 && selectedTabIds.length < tabList.length;
   }, [tabList, selectedTabIds]);
   // 全选
-  const handleSelectAll: CheckboxProps['onChange'] = (e) => {
+  const handleSelectAll: CheckboxProps['onChange'] = e => {
     const checked = e.target.checked;
     if (checked) {
-      setSelectedTabIds(tabList.map((tab) => tab.tabId));
+      setSelectedTabIds(tabList.map(tab => tab.tabId));
     } else {
       setSelectedTabIds([]);
     }
@@ -158,7 +198,11 @@ function TabGroup({
     onRecover?.();
   };
 
-  const handleCopy = useCallback(() => {
+  const handleGroupCopy = useCallback(() => {
+    onCopy?.(groupId);
+  }, [groupId]);
+
+  const handleCopyLinks = useCallback(() => {
     const tabLinks = tabListUtils.copyLinks(tabList);
     const result = copyToClipboard(tabLinks);
     if (result) {
@@ -175,18 +219,53 @@ function TabGroup({
     });
   }, []);
 
-  const handleTabRemove = useCallback((tabs: TabItem[]) => {
+  const handleTabCopy = useCallback((tabs: TabItem[]) => {
     eventEmitter.emit('home:treeDataHook', {
-      action: 'handleTabItemRemove',
-      params: [group.groupId, tabs],
+      action: 'handleTabItemCopy',
+      params: [{ groupId: group.groupId, tabs }],
+    });
+  }, []);
+
+  const handleSelectedTabsCopy = useCallback(() => {
+    handleTabCopy(selectedTabs);
+  }, [selectedTabs]);
+
+  const handleSelectedTabsCopyLinks = useCallback(() => {
+    const tabLinks = tabListUtils.copyLinks(selectedTabs);
+    const result = copyToClipboard(tabLinks);
+    if (result) {
+      messageApi.success($fmt('common.CopySuccess'));
+    } else {
+      messageApi.error($fmt('common.CopyFailed'));
+    }
+  }, [selectedTabs]);
+
+  const handleTabsOpen = useCallback(() => {
+    eventEmitter.emit('home:treeDataHook', {
+      action: 'handleTabsOpen',
+      params: [group, selectedTabs],
     });
 
-    setTimeout(() => {
-      setSelectedTabIds((selectedTabIds) =>
-        selectedTabIds.filter((id) => !tabs.some((tab) => tab.tabId === id))
-      );
-    }, 0);
-  }, []);
+    const settings = settingsUtils.settings;
+    if (settings[DELETE_AFTER_RESTORE] && !group?.isLocked) {
+      setSelectedTabIds([]);
+    }
+  }, [group, selectedTabs]);
+
+  const handleTabRemove = useCallback(
+    (tabs: TabItem[]) => {
+      eventEmitter.emit('home:treeDataHook', {
+        action: 'handleTabItemRemove',
+        params: [group.groupId, tabs],
+        callback: () => {
+          setSelectedTabIds(selectedTabIds =>
+            selectedTabIds.filter(id => !tabs.some(tab => tab.tabId === id)),
+          );
+        },
+      });
+    },
+    [group.groupId],
+  );
   // 删除确认
   const handleTabRemoveConfirm = useCallback(async () => {
     const settings = settingsUtils.settings || {};
@@ -217,11 +296,202 @@ function TabGroup({
     });
   }, []);
 
+  const handleTabsSort = useCallback((sortType: string) => {
+    eventEmitter.emit('home:treeDataHook', {
+      action: 'handleTabsSort',
+      params: [{ tagId: tagId!, groupId: group.groupId, sortType }],
+    });
+  }, []);
+
+  const getGroupActionOptions: () => ActionOptionItem[] = useCallback(() => {
+    const actionMap = groupActionOptions.reduce(
+      (result, option) => {
+        result[option.actionName] = option;
+        return result;
+      },
+      {} as Record<GroupActionName, ActionOption>,
+    );
+
+    const btns: ActionOptionItem[] = [
+      {
+        key: 'remove',
+        label: $fmt(actionMap['remove'].labelKey),
+        icon: <CloseOutlined />,
+        disabled: tagLocked || isLocked,
+        hoverColor: ENUM_COLORS.red,
+        // validator: () => !isLocked,
+        onClick: () => setModalVisible(true),
+      },
+      {
+        key: 'restore',
+        label: $fmt(actionMap['restore'].labelKey),
+        icon: <ExportOutlined />,
+        onClick: () => onRestore?.(),
+      },
+      {
+        key: 'lock',
+        label: $fmt(
+          isLocked ? 'home.tabGroup.unlock' : 'home.tabGroup.lock',
+        ) as LocaleKeys,
+        disabled: tagLocked,
+        icon: isLocked ? <UnlockOutlined /> : <LockOutlined />,
+        onClick: () => onChange?.({ isLocked: !isLocked }),
+      },
+      {
+        key: 'star',
+        label: $fmt(
+          isStarred ? 'home.tabGroup.unstar' : 'home.tabGroup.star',
+        ) as LocaleKeys,
+        disabled: tagLocked,
+        icon: <StarOutlined />,
+        onClick: () => onStarredChange?.(!isStarred),
+      },
+      {
+        key: 'moveTo',
+        label: $fmt(actionMap['moveTo'].labelKey),
+        disabled: tagLocked,
+        icon: <SendOutlined />,
+        onClick: () => openMoveToModal?.({ groupId }),
+      },
+      {
+        key: 'copyLinks',
+        label: $fmt(actionMap['copyLinks'].labelKey),
+        icon: <CopyOutlined />,
+        onClick: handleCopyLinks,
+      },
+      {
+        key: 'clone',
+        label: $fmt(actionMap['clone'].labelKey),
+        disabled: tagLocked,
+        icon: <IconRepeat />,
+        onClick: handleGroupCopy,
+      },
+      {
+        key: 'dedup',
+        label: $fmt(actionMap['dedup'].labelKey),
+        icon: <BlockOutlined />,
+        disabled: tagLocked || isLocked,
+        onClick: () => setDedupModalVisible(true),
+      },
+      {
+        key: 'tabsSortAsc',
+        label: $fmt(actionMap['tabsSortAsc'].labelKey),
+        icon: <SortAscendingOutlined />,
+        disabled: tagLocked || isLocked,
+        onClick: () => handleTabsSort('ascending'),
+      },
+      {
+        key: 'tabsSortDesc',
+        label: $fmt(actionMap['tabsSortDesc'].labelKey),
+        icon: <SortDescendingOutlined />,
+        disabled: tagLocked || isLocked,
+        onClick: () => handleTabsSort('descending'),
+      },
+    ];
+
+    return btns.filter(item => {
+      const isAllowed = allowGroupActions.includes(item.key);
+      const isValid = item.validator?.() ?? true;
+      return isAllowed && isValid;
+    });
+  }, [
+    $fmt,
+    allowGroupActions,
+    tagLocked,
+    groupId,
+    isLocked,
+    isStarred,
+    onRestore,
+    onChange,
+    onStarredChange,
+    openMoveToModal,
+    handleCopyLinks,
+    handleGroupCopy,
+    handleTabsSort,
+  ]);
+
+  const groupActions = useMemo(() => {
+    const settings = settingsUtils.settings;
+    const outerList: ActionOptionItem[] = [],
+      innerList: ActionOptionItem[] = [];
+
+    const groupActionBtnOptions = getGroupActionOptions();
+
+    groupActionBtnOptions.forEach(item => {
+      if (settings[GROUP_ACTION_BTNS_COMMONLY_USED]?.includes(item.key)) {
+        outerList.push(item);
+      } else {
+        innerList.push(item);
+      }
+    });
+
+    return { outerList, innerList };
+  }, [getGroupActionOptions]);
+
+  const selectedTabsActions: ActionOptionItem[] = useMemo(() => {
+    const actionMap = tabsActionOptions.reduce(
+      (result, option) => {
+        result[option.actionName] = option;
+        return result;
+      },
+      {} as Record<TabActionName, ActionOption<'tab'>>,
+    );
+
+    return [
+      {
+        key: 'remove',
+        label: $fmt(actionMap['remove'].labelKey),
+        icon: <DeleteOutlined />,
+        disabled: tagLocked || isLocked,
+        hoverColor: ENUM_COLORS.red,
+        onClick: handleTabRemoveConfirm,
+      },
+      {
+        key: 'open',
+        label: $fmt(actionMap['open'].labelKey),
+        icon: <ExportOutlined />,
+        onClick: handleTabsOpen,
+      },
+      {
+        key: 'moveTo',
+        label: $fmt(actionMap['moveTo'].labelKey),
+        icon: <SendOutlined />,
+        disabled: tagLocked || isLocked,
+        onClick: () => openMoveToModal?.({ groupId, tabs: selectedTabs }),
+      },
+      {
+        key: 'copyLinks',
+        label: $fmt(actionMap['copyLinks'].labelKey),
+        icon: <CopyOutlined />,
+        onClick: handleSelectedTabsCopyLinks,
+      },
+      {
+        key: 'clone',
+        label: $fmt(actionMap['clone'].labelKey),
+        icon: <IconRepeat />,
+        disabled: tagLocked || isLocked,
+        onClick: handleSelectedTabsCopy,
+      },
+    ].filter(item => allowTabActions.includes(item.key));
+  }, [
+    $fmt,
+    allowTabActions,
+    tagLocked,
+    isLocked,
+    groupId,
+    selectedTabs,
+    handleTabsOpen,
+    handleTabRemoveConfirm,
+    handleSelectedTabsCopy,
+    handleSelectedTabsCopyLinks,
+    openMoveToModal,
+  ]);
+
   /* 下面是分段加载相关 */
   const [rendering, setRendering] = useState(true);
   const [loading, setLoading] = useState(true);
   const tabListHeight = useMemo(() => {
-    return tabList.length * 24 || 24;
+    return tabList.length * 28 || 20;
   }, [tabList]);
 
   const [blockIndex, setBlockIndex] = useState<number>(1);
@@ -238,7 +508,7 @@ function TabGroup({
       return;
     }
     timerRef.current.timer = setTimeout(() => {
-      setBlockIndex((index) => index + 1);
+      setBlockIndex(index => index + 1);
       recursion(index + 1);
     }, 30);
   };
@@ -254,49 +524,38 @@ function TabGroup({
   return (
     <>
       <StyledGroupWrapper
-        className="tab-group-wrapper"
+        className={classNames('tab-group-wrapper', isLocked && 'locked')}
         data-gid={groupId}
         $bgColor={selected ? token.colorPrimaryBg : token.colorBgContainer}
         ref={groupRef}
       >
         {/* 标签组 header 展示、操作区域 */}
         <StyledGroupHeader className="group-header select-none">
-          {allowGroupActions.includes('remove') && !isLocked && (
-            <StyledActionIconBtn
-              className="btn-remove"
-              $size="16"
-              title={$fmt('common.remove')}
-              $hoverColor={ENUM_COLORS.red}
-              onClick={() => setModalVisible(true)}
-            >
-              <CloseOutlined />
-            </StyledActionIconBtn>
-          )}
-
-          <div className="group-status-wrapper">
-            {isLocked && (
-              <LockOutlined
-                style={{ fontSize: '22px', color: token.colorPrimaryHover }}
-              />
+          <div className="group-header-top">
+            {(isLocked || isStarred) && (
+              <div className="group-status-wrapper">
+                {isLocked && (
+                  <LockFilled
+                    style={{ fontSize: '22px', color: token.colorPrimaryHover }}
+                  />
+                )}
+                {isStarred && (
+                  <StarFilled
+                    style={{ fontSize: '22px', color: token.colorPrimaryHover }}
+                  />
+                )}
+              </div>
             )}
-            {isStarred && (
-              <StarOutlined
-                style={{ fontSize: '22px', color: token.colorPrimaryHover }}
-              />
-            )}
-          </div>
-
-          <div className="group-name-wrapper">
-            <EditInput
-              value={groupName || UNNAMED_GROUP}
-              disabled={!allowGroupActions.includes('rename')}
-              maxWidth={240}
-              fontSize={20}
-              iconSize={16}
-              onValueChange={(value) => onChange?.({ groupName: value || UNNAMED_GROUP })}
-            ></EditInput>
-          </div>
-          <div className="group-header-right-part">
+            <div className="group-name-wrapper">
+              <EditInput
+                value={groupName || UNNAMED_GROUP}
+                disabled={!allowGroupActions.includes('rename') || tagLocked || isLocked}
+                maxWidth={240}
+                fontSize={20}
+                iconSize={16}
+                onValueChange={value => onChange?.({ groupName: value || UNNAMED_GROUP })}
+              ></EditInput>
+            </div>
             <div className="group-info">
               <span className="tab-count" style={{ color: ENUM_COLORS.volcano }}>
                 {$fmt({
@@ -306,73 +565,21 @@ function TabGroup({
               </span>
               <span className="group-create-time">{createTime}</span>
             </div>
-            <Space
-              className="group-action-btns"
-              size={0}
-              split={
-                <Divider type="vertical" style={{ background: token.colorBorder }} />
-              }
-            >
-              {allowGroupActions.includes('remove') && !isLocked && (
-                <span className="action-btn" onClick={() => setModalVisible(true)}>
-                  {$fmt('home.tabGroup.remove')}
-                </span>
-              )}
-              {allowGroupActions.includes('restore') && (
-                <span className="action-btn" onClick={() => onRestore?.()}>
-                  {$fmt('home.tabGroup.open')}
-                </span>
-              )}
-              {allowGroupActions.includes('lock') && (
-                <span
-                  className="action-btn"
-                  onClick={() => onChange?.({ isLocked: !isLocked })}
-                >
-                  {$fmt(isLocked ? 'home.tabGroup.unlock' : 'home.tabGroup.lock')}
-                </span>
-              )}
-              {allowGroupActions.includes('star') && (
-                <span
-                  className="action-btn"
-                  onClick={() => onStarredChange?.(!isStarred)}
-                >
-                  {$fmt(isStarred ? 'home.tabGroup.unstar' : 'home.tabGroup.star')}
-                </span>
-              )}
-              {allowGroupActions.includes('moveTo') && (
-                <span
-                  className="action-btn"
-                  onClick={() => openMoveToModal?.({ groupId })}
-                >
-                  {$fmt('common.moveTo')}
-                </span>
-              )}
-              {allowGroupActions.includes('copyLinks') && (
-                <span className="action-btn" onClick={handleCopy}>
-                  {$fmt('home.copyLinks')}
-                </span>
-              )}
-              {allowGroupActions.includes('dedup') && (
-                <span className="action-btn" onClick={() => setDedupModalVisible(true)}>
-                  {$fmt('common.dedup')}
-                </span>
-              )}
-              {allowGroupActions.includes('recover') && (
-                <span className="action-btn" onClick={() => setRecoverModalVisible(true)}>
-                  {$fmt('home.tabGroup.recover')}
-                </span>
-              )}
-            </Space>
           </div>
+          <ActionBtnList
+            actionBtnStyle={actionBtnStyle}
+            {...groupActions}
+          ></ActionBtnList>
         </StyledGroupHeader>
 
         {/* tab 选择、操作区域 */}
-        {tabList?.length > 0 && !isLocked && (
+        {tabList?.length > 0 && (
           <StyledTabActions>
             <div className="checkall-wrapper">
               <Checkbox
                 checked={isAllChecked}
                 indeterminate={checkAllIndeterminate}
+                disabled={tagLocked || isLocked}
                 onChange={handleSelectAll}
               ></Checkbox>
               <span
@@ -383,27 +590,11 @@ function TabGroup({
               </span>
             </div>
             {selectedTabIds.length > 0 && (
-              <Space
-                className="tab-action-btns select-none"
-                size={0}
-                split={
-                  <Divider type="vertical" style={{ background: token.colorBorder }} />
-                }
-              >
-                {allowTabActions.includes('remove') && (
-                  <span className="action-btn" onClick={handleTabRemoveConfirm}>
-                    {$fmt('common.remove')}
-                  </span>
-                )}
-                {allowTabActions.includes('moveTo') && (
-                  <span
-                    className="action-btn"
-                    onClick={() => openMoveToModal?.({ groupId, tabs: selectedTabs })}
-                  >
-                    {$fmt('common.moveTo')}
-                  </span>
-                )}
-              </Space>
+              <ActionBtnList
+                actionBtnStyle={actionBtnStyle}
+                outerList={selectedTabsActions}
+                iconSize={14}
+              ></ActionBtnList>
             )}
           </StyledTabActions>
         )}
@@ -419,7 +610,8 @@ function TabGroup({
           onDrop={handleTabItemDrop}
         >
           <StyledTabListWrapper
-            className="tab-list-wrapper"
+            ref={tabListRef}
+            className={classNames('tab-list-wrapper', isLocked && 'locked')}
             style={{ minHeight: `${tabListHeight}px` }}
           >
             {rendering ? (
@@ -429,11 +621,14 @@ function TabGroup({
                 <Checkbox.Group
                   className="tab-list-checkbox-group"
                   value={selectedTabIds}
+                  disabled={tagLocked || isLocked}
                   onChange={setSelectedTabIds}
                 >
                   {tabListLocal.map((tab, index) => (
                     <DndComponent<DndTabItemProps>
-                      canDrag={canDrag && !isLocked && selectedTabIds.length === 0}
+                      canDrag={
+                        canDrag && !tagLocked && !isLocked && selectedTabIds.length === 0
+                      }
                       key={tab.tabId || index}
                       data={{ ...tab, index, groupId, dndKey }}
                       dndKey={dndKey}
@@ -441,6 +636,7 @@ function TabGroup({
                     >
                       <TabListItem
                         key={tab.tabId || index}
+                        tag={tag}
                         group={group}
                         {...tab}
                         highlight={
@@ -449,6 +645,7 @@ function TabGroup({
                         }
                         onRemove={handleTabRemove}
                         onChange={handleTabChange}
+                        onCopy={handleTabCopy}
                       />
                     </DndComponent>
                   ))}
@@ -467,6 +664,7 @@ function TabGroup({
         <Modal
           title={$fmt('home.removeTitle')}
           width={400}
+          centered
           open={modalVisible}
           onOk={handleTabGroupRemove}
           onCancel={() => setModalVisible(false)}
@@ -481,6 +679,7 @@ function TabGroup({
         <Modal
           title={$fmt('home.dedupTitle')}
           width={400}
+          centered
           open={dedupModalVisible}
           onOk={handleTabGroupDedup}
           onCancel={() => setDedupModalVisible(false)}
@@ -493,6 +692,7 @@ function TabGroup({
         <Modal
           title={$fmt('home.recoverTitle')}
           width={400}
+          centered
           open={recoverModalVisible}
           onOk={handleTabGroupRecover}
           onCancel={() => setRecoverModalVisible(false)}
@@ -508,7 +708,7 @@ function TabGroup({
           visible={moveToModalVisible}
           listData={treeDataHook.tagList}
           moveData={moveData}
-          onOk={(targetData) => {
+          onOk={targetData => {
             onMoveToConfirm(() => {
               onMoveTo?.({ moveData, targetData, selected: !!selected });
               setSelectedTabIds([]);

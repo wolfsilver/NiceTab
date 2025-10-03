@@ -1,8 +1,26 @@
 import React, { useCallback, useState, memo, useRef } from 'react';
-import { theme, Checkbox, Tooltip, Popover, Modal, QRCode } from 'antd';
-import { CloseOutlined, EditOutlined, QrcodeOutlined } from '@ant-design/icons';
-import { GroupItem, TabItem } from '~/entrypoints/types';
+import {
+  theme,
+  Space,
+  Checkbox,
+  Tooltip,
+  Popover,
+  Dropdown,
+  Modal,
+  QRCode,
+  Typography,
+} from 'antd';
+import type { MenuProps } from 'antd';
+import {
+  CloseOutlined,
+  EditOutlined,
+  QrcodeOutlined,
+  MenuOutlined,
+  CopyOutlined,
+} from '@ant-design/icons';
+import { TagItem, GroupItem, TabItem } from '~/entrypoints/types';
 import type { ModifierKeys } from '~/entrypoints/common/utils/click';
+import { classNames } from '~/entrypoints/common/utils';
 import { openNewTab } from '~/entrypoints/common/tabs';
 import { settingsUtils } from '~/entrypoints/common/storage';
 import { StyledActionIconBtn } from '~/entrypoints/common/style/Common.styled';
@@ -18,10 +36,12 @@ import Favicon from '~/entrypoints/common/components/Favicon';
 import TabItemEditModal from './TabItemEditModal';
 
 type TabItemProps = TabItem & {
+  tag: Pick<TagItem, 'isLocked' | 'isStarred'>;
   group: Pick<GroupItem, 'groupId' | 'isLocked' | 'isStarred'>;
   highlight?: boolean;
   onRemove?: (tabs: TabItem[]) => void;
   onChange?: (data: TabItem) => void;
+  onCopy?: (tabs: TabItem[]) => void;
 };
 
 const {
@@ -63,10 +83,12 @@ export default memo(function TabListItem({
   title,
   url,
   favIconUrl,
+  tag,
   group,
   highlight,
   onRemove,
   onChange,
+  onCopy,
 }: TabItemProps) {
   const { token } = theme.useToken();
   const { $fmt } = useIntlUtls();
@@ -80,7 +102,7 @@ export default memo(function TabListItem({
 
   const tab = useMemo(
     () => ({ tabId, title, url, favIconUrl }),
-    [tabId, title, url, favIconUrl]
+    [tabId, title, url, favIconUrl],
   );
 
   // 确认编辑
@@ -89,7 +111,7 @@ export default memo(function TabListItem({
       onChange?.(newData);
       setModalVisible(false);
     },
-    [onChange]
+    [onChange],
   );
 
   const handleTabRemove = useCallback(async () => {
@@ -103,7 +125,7 @@ export default memo(function TabListItem({
       id: 'home.removeDesc',
       values: {
         type: `${$fmt(
-          'home.tab'
+          'home.tab',
         )}${` <div style="display: inline-flex; align-items: center; font-weight: bold;">
           [<strong style="display: inline-block; max-width: 280px" class="ellipsis">
             ${tab.title}</strong>
@@ -133,7 +155,7 @@ export default memo(function TabListItem({
       }
       setTooltipVisible(false);
     },
-    [tab, group.isLocked, onRemove]
+    [tab, group.isLocked, onRemove],
   );
 
   // 鼠标点击标签页
@@ -167,7 +189,51 @@ export default memo(function TabListItem({
         handleTabOpen(true);
       }
     },
-    [handleTabOpen]
+    [handleTabOpen],
+  );
+
+  const moreItems: MenuProps['items'] = useMemo(
+    () => [
+      {
+        key: 'edit',
+        label: $fmt('common.edit'),
+        icon: <EditOutlined />,
+        disabled: tag?.isLocked || group.isLocked,
+      },
+      {
+        key: 'copy',
+        label: $fmt('common.copy'),
+        icon: <CopyOutlined />,
+        disabled: tag?.isLocked || group.isLocked,
+      },
+      {
+        key: 'qrcode',
+        label: (
+          <Popover
+            color="#fbfbfb"
+            destroyTooltipOnHide
+            content={<QRCode value={tab.url!} color="#000" bordered={false} />}
+          >
+            <Space>
+              <QrcodeOutlined />
+              <Typography.Text>{$fmt('common.qrcode')}</Typography.Text>
+            </Space>
+          </Popover>
+        ),
+      },
+    ],
+    [$fmt, tag?.isLocked, group.isLocked, tab.url],
+  );
+
+  const onMoreItemClick = useCallback<Required<MenuProps>['onClick']>(
+    ({ key }) => {
+      if (key === 'copy') {
+        onCopy?.([tab]);
+      } else if (key === 'edit') {
+        setModalVisible(true);
+      }
+    },
+    [tab, onCopy],
   );
 
   const draggingListener = (value: boolean) => {
@@ -200,54 +266,39 @@ export default memo(function TabListItem({
   return (
     <>
       <StyledTabItemWrapper
-        className="tab-list-item"
+        className={classNames(
+          'tab-list-item',
+          (tag?.isLocked || group?.isLocked) && 'locked',
+        )}
         ref={tabRef}
+        data-id={tabId}
         $bgColor={highlight ? token.colorWarningHover : ''}
       >
-        {/* checkbox */}
-        {!group?.isLocked && (
-          <Checkbox className="checkbox-item" value={tab.tabId}></Checkbox>
-        )}
-        {/* icon tab qrcode */}
-        {tab.url && (
-          <Popover
-            color="#fbfbfb"
-            destroyTooltipOnHide
-            trigger="click"
-            content={<QRCode value={tab.url} color="#000" bordered={false} />}
-          >
-            <StyledActionIconBtn
-              className="tab-item-btn btn-qrcode"
-              $size="16"
-              title={$fmt('common.qrcode')}
-              $hoverColor={token.colorPrimary}
-            >
-              <QrcodeOutlined />
-            </StyledActionIconBtn>
-          </Popover>
-        )}
-        {/* icon tab edit */}
-        <StyledActionIconBtn
-          className="tab-item-btn btn-edit"
-          $size="16"
-          title={$fmt('common.edit')}
-          $hoverColor={token.colorPrimary}
-          onClick={() => setModalVisible(true)}
-        >
-          <EditOutlined />
-        </StyledActionIconBtn>
         {/* icon tab remove */}
-        {!group?.isLocked && (
+        <StyledActionIconBtn
+          className="tab-item-btn btn-remove"
+          $size="16"
+          title={$fmt('common.remove')}
+          $hoverColor={ENUM_COLORS.red}
+          onClick={handleTabRemove}
+        >
+          <CloseOutlined />
+        </StyledActionIconBtn>
+        {/* checkbox */}
+        <Checkbox className="checkbox-item" value={tab.tabId}></Checkbox>
+        <Dropdown
+          menu={{ items: moreItems, onClick: onMoreItemClick }}
+          trigger={['click']}
+        >
           <StyledActionIconBtn
-            className="tab-item-btn btn-remove"
+            className="tab-item-btn btn-more"
             $size="16"
-            title={$fmt('common.remove')}
-            $hoverColor={ENUM_COLORS.red}
-            onClick={handleTabRemove}
+            title={$fmt('common.more')}
           >
-            <CloseOutlined />
+            <MenuOutlined />
           </StyledActionIconBtn>
-        )}
+        </Dropdown>
+
         {/* icon tab favicon */}
         <Favicon pageUrl={tab.url!} favIconUrl={tab.favIconUrl}></Favicon>
         {/* tab title */}

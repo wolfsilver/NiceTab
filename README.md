@@ -6,26 +6,9 @@
   English | <a href="./README-zh.md">中文</a>
 </p>
 
-## Extension Installation
-
-- Google Chrome Web Store: [Chrome Web Store](https://chromewebstore.google.com/detail/fonflmjnjbkigocpoommgmhljdpljain)
-- Microsoft Edge Add-ons: [Microsoft Edge Addons](https://microsoftedge.microsoft.com/addons/detail/ompjiaelpibiggcnanhbdblkhfdmkgnl)  
-  (Note that due to longer review times, the Edge store release may lag behind the Chrome version.)
-- Firefox Browser Add-ons: [Firefox Browser Addons](https://addons.mozilla.org/zh-CN/firefox/addon/nice-tab-manager-%E6%A0%87%E7%AD%BE%E9%A1%B5%E7%AE%A1%E7%90%86%E5%99%A8/) 
-
-### Notes
-For security reasons, Firefox may not allow privileged URLs such as:
-- chrome: URLs
-- javascript: URLs  
-- data: URLs
-- file: URLs
-- Firefox's privileged about: URLs (e.g., `about:config`, `about:addons`, `about:debugging`). Non-privileged URLs (e.g., `about:blank`) are allowed.
-
-If a page URL matches any of the above cases, opening tab may not work. Please manually copy the URL to open it.
-
 ## Overview
 
-- NiceTab is a browser extension that makes managing your browser tabs quick and convenient.
+- NiceTab is an `open source` browser extension that makes managing your browser tabs quick and convenient.
 - Named `NiceTab` with the hope that it would be a "nice" tab management tool.
 - Similar to other tab management extensions like `OneTab`, `Toby`, `SessionBuddy`, `N-Tab` and `KepTab`. it supports browsers such as Chrome, Firefox, Microsoft Edge, and any Chromium based browser.
 - Developed using `React` and based on the [`wxt framework`](https://wxt.dev/), which provides built-in templates for `Vanilla`, `Vue`, `React`, `Svelte`, and `Solid`.
@@ -35,7 +18,7 @@ If a page URL matches any of the above cases, opening tab may not work. Please m
 
 I personally get anxious when there are too many tabs open, and switching to a specific tab among them is a hassle. After using OneTab, managing tabs became much easier, improving efficiency and saving memory, so I used it for a long time.
 
-However, I felt a few aspects weren’t quite smooth:
+However, I felt a few aspects weren't quite smooth:
 
 - Group names are lost after exporting and re-importing tabs.
 - Because renaming group names isn't persisted, I gave up on renaming them. Once many groups accumulate, locating a specific group is difficult.
@@ -48,32 +31,70 @@ Additionally, the `N-Tab` extension is open-source, but after reviewing it, I fo
 
 Based on the above reasons, I decided to develop the `NiceTab` extension. incorporate additional features upon some features from `OneTab`, `N-Tab`, to enhance the experience.
 
+## Extension Installation
+
+- Google Chrome Web Store: [Chrome Web Store](https://chromewebstore.google.com/detail/fonflmjnjbkigocpoommgmhljdpljain)
+- Microsoft Edge Add-ons: [Microsoft Edge Addons](https://microsoftedge.microsoft.com/addons/detail/ompjiaelpibiggcnanhbdblkhfdmkgnl)
+  (Note that due to longer review times, the Edge store release may lag behind the Chrome version.)
+- Firefox Browser Add-ons: [Firefox Browser Addons](https://addons.mozilla.org/firefox/addon/nice-tab-manager)
+
+### Notes
+For security reasons, Firefox may not allow privileged URLs such as:
+- chrome: URLs
+- javascript: URLs
+- data: URLs
+- file: URLs
+- Firefox's privileged about: URLs (e.g., `about:config`, `about:addons`, `about:debugging`). Non-privileged URLs (e.g., `about:blank`) are allowed.
+
+If a page URL matches any of the above cases, opening tab may not work. Please manually copy the URL to open it.
+
+
 ## Features
 
-- Manage categories, tab groups, and tabs. Includes easy saving, restoring, starring (favorites), locking, adding, deleting, editing, searching, and drag-and-drop reordering, etc.
-- Categories support expand/collapse, creation of categories and tab groups, making it easy to move other tab groups/tabs to new categories/groups.
+Comprehensive user guide | <a href="./GUIDE-zh.md">NiceTab 用户指南</a> (English version is coming soon...)
+
+### General Features
+
+- Supports sending all tabs, current tabs, other tabs, left-side tabs, and right-side tabs in just one click.
+- Supports sending native browser tab groups into NiceTab, and re-open them as native tab groups in your browser.
+- Supports browser command shortcuts (open the NiceTab-Admin-Page, send all tabs, send the current tab, etc.).
+- Preferences support.
 - Offers **import** in multiple formats, with local file saving supported. Currently supports for `NiceTab`, `OneTab`, `Toby`, `SessionBuddy` and `KepTab`. More formats can be added later as needed.
-- Supports **remote syncing** (note that merging push do not perform a diff-comparison delete; it merges remote and local, then pushes to remote. To sync deletions, remove them locally and then manually overwrite the remote):
-  - Gists Sync: You can sync your data to GitHub or Gitee by configuring your personal access token (note, token permissions only check `gists` scope). Potentially more platforms may be supported in the future.
-  - WebDAV Sync: You can sync your data to a WebDAV service by configuring the WebDAV URL, username, and password (supports multiple WebDAV accounts).
-  - Auto Sync: Automatic synchronization is supported; you can enable/disable it and set syncing frequency and method.
+- **Remote sync**.
 - Supports manual switch for **Light/Dark** themes.
 - Supports **Theme color switch**, currently with several preset theme colors(More can be added later as needed).
 - **Multilingual support**, currently Chinese and English (contributions for more natural English or additional languages are welcome).
 - Supports **Recycle Bin** feature: deleted tabs, tab groups, and categories go to a recycle bin where you can restore or permanently delete them.
-- Supports browser command shortcuts (open the NiceTab-Admin-Page, send all tabs, send the current tab, etc.).
+- Supports manually hibernate inactive tabs from memory. Hibernated tabs are still visible on the tab strip and will automatically reload when activated.
+
+### List Management
+
+- Manage categories, tab groups, and tabs. Includes easy saving, restoring, starring (favorites), locking, adding, deleting, editing, searching, and drag-and-drop reordering, etc.
+- Supports global search for tab and URL, and jump straight to the result.
+- Supports category locking, preventing accidental operations.
+- Categories support expand/collapse, creation of categories and tab groups, making it easy to move other tab groups/tabs to new categories/groups.
+- Supports keyboard shortcuts for certain operations, such as reordering categories or tab groups.
+- Supports sorting tab groups by group name or creation time.
+- Supports one-click copying of all links in a tab group, with a customizable link template.
+- Supports manual deduplication of tabs.
+- Supports multi-select tabs, move or copy tabs across tab groups.
+- Tabs support custom editing of title and URL.
+
+### Preferences
+
 - Option to **Open NiceTab Admin Page after launching the browser**.
 - Option to **Pin the NiceTab Admin Page**.
 - Option to **Send pinned tabs to NiceTab when sending tabs**.
 - Option to **Open NiceTab Admin Page when sending tabs**.
 - Option to **Automatically close tabs when sending tabs**.
-- Option to **Show "Send To" modal when sending tabs**.
 - Option to **Retain duplicate groups when sending tabs**.
 - Option to **Retain duplicate tabs when sending tabs**.
+- "**Staging Area**" category is fixed at the top; tabs/tab groups sent will be automatically save to the category.
 - Option to **Show "Send To" modal when sending tabs**. You can send tabs to a specified category or tab group.
 - Configurable **Exclude domains for sending tabs** (regex supported) so certain sites or pages are never sent to NiceTab.
 - Option to **Open tab group in a new window when opening**.
 - Option to **Remove tabs when opening tabs or tab group**.
+- Option to **Auto-hibernate when opening multiple tabs**.
 - Option to **Restore the unnamed group as a browser tab group**.
 - Configurable **Modifier key for opening a tab silently (in background)**.
 - Configurable **Modifier key for opening a tab in foreground**.
@@ -84,16 +105,17 @@ Based on the above reasons, I decided to develop the `NiceTab` extension. incorp
 - Option to **Display ContextMenu on your webpage**.
 - Configurable **popup panel modules**: you can configure which modules to display in the popup. If none are selected, clicking the extension icon sends all tabs to NiceTab by default.
 - Option to **Automatically expand the tree list on Home Page**.
-- Supports send all tabs, current tab, other tabs, left-side tabs, and right-side tabs in just one click.
-- Supports sending native browser tab groups into NiceTab, and re-open them as native tab groups in your browser.
-- Supports keyboard shortcuts for certain operations, such as reordering categories or tab groups.
-- Tabs support custom editing of title and URL.
-- "**Staging Area**" category is fixed at the top; tabs/tab groups sent will be automatically save to the category.
-- Supports sorting tab groups by group name or creation time.
-- Supports one-click copying of all links in a tab group, with a customizable link template.
-- Supports tab and URL search, and jump straight to the result.
-- Supports import/export and remote sync for both tabs (existing) and preference settings (newly supported).
-- Supports manually hibernate inactive tabs from memory. Hibernated tabs are still visible on the tab strip and will automatically reload when activated.
+- ...More settings can be found in extension `NiceTab Admin Page > Settings`.
+
+### Remote Sync
+
+- Supports both `Gists` and `WebDAV` sync.
+  - Gists Sync: You can sync your data to GitHub or Gitee by configuring your personal access token (note, token permissions only check `gists` scope). Potentially more platforms may be supported in the future.
+  - WebDAV Sync: You can sync your data to a WebDAV service by configuring the WebDAV URL, username, and password (supports multiple WebDAV accounts).
+- Supports remote sync for both tab list and preferences.
+- Auto Sync: Automatic synchronization is supported; you can enable/disable it and set syncing frequency and method.
+
+**Note**: note that merging push do not perform a diff-comparison delete; it merges remote and local, then pushes to remote. To sync deletions, remove them locally and then manually overwrite the remote.
 
 ## Screenshots of Features
 
@@ -189,6 +211,16 @@ Switch between Chinese and English in the management dashboard.
 - In `Dashboard > Sync` page, sync tabs to your Github and Gitee accounts as needed, just configure your access token (note, token permissions only check `gists` scope).
 - In `Dashboard > Recycle Bin` page, view and manage any deleted categories, tab groups, or tabs. You can restore or permanently delete them.
 
+### Notes
+For security reasons, Firefox may not allow privileged URLs such as:
+- chrome: URLs
+- javascript: URLs
+- data: URLs
+- file: URLs
+- Firefox's privileged about: URLs (e.g., `about:config`, `about:addons`, `about:debugging`). Non-privileged URLs (e.g., `about:blank`) are allowed.
+
+If a page URL matches any of the above cases, opening tab may not work. Please manually copy the URL to open it.
+
 ## Community & Feedback
 
 Feel free to join our QQ group: 924270240
@@ -197,14 +229,14 @@ Feel free to join our QQ group: 924270240
 
 ## References
 
-- [Chrome for Developers - Extensions API Docs](https://developer.chrome.com/docs/extensions/reference/api?hl=zh-cn)  
-- [WXT Official Site](https://wxt.dev/)  
-- [Ant Design](https://ant-design.antgroup.com/)  
-- [React Router](https://reactrouter.com/)  
-- [styled-components](https://styled-components.com/)  
-- [react-intl](https://formatjs.io/docs/react-intl)  
-- [pragmatic-drag-and-drop](https://atlassian.design/components/pragmatic-drag-and-drop/about)  
-- [“Complete Guide to Developing Chrome Extensions” (Chinese)](https://www.cnblogs.com/liuxianan/p/chrome-plugin-develop.html)
+- [Chrome for Developers - Extensions API Docs](https://developer.chrome.com/docs/extensions/reference/api?hl=zh-cn)
+- [WXT Official Site](https://wxt.dev/)
+- [Ant Design](https://ant-design.antgroup.com/)
+- [React Router](https://reactrouter.com/)
+- [styled-components](https://styled-components.com/)
+- [react-intl](https://formatjs.io/docs/react-intl)
+- [pragmatic-drag-and-drop](https://atlassian.design/components/pragmatic-drag-and-drop/about)
+- ["Complete Guide to Developing Chrome Extensions" (Chinese)](https://www.cnblogs.com/liuxianan/p/chrome-plugin-develop.html)
 
 ## Extension Development
 
